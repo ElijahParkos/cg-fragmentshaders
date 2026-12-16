@@ -11,6 +11,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { VideoTexture } from '@babylonjs/core/Materials/Textures/videoTexture';
+import { Texture } from '@babylonjs/core';
 
 const BASE_URL = import.meta.env.BASE_URL || '/';
 
@@ -29,7 +30,7 @@ let data = reactive({
     ],
     materials: {},
     selected_texture: 'video',
-    textures: {video: null, webcam: null},
+    textures: {video: null, webcam: null, ascii: null},
     start_stop: 'Stop'
 });
 
@@ -37,8 +38,8 @@ let data = reactive({
 function createShaderMaterial(shader, scene) {
     let material = new ShaderMaterial(shader, scene, BASE_URL + 'shaders/' + shader, {
         attributes: ['position', 'uv'],
-        uniforms: ['worldViewProjection'],
-        samplers: ['image']
+        uniforms: ['worldViewProjection', 'time'],
+        samplers: ['image', 'ascii']
     }, false);
     material.backFaceCulling = false;
     material.allowShaderHotSwapping = false;
@@ -150,6 +151,9 @@ onMounted(() => {
     data.textures.video = new VideoTexture('video', BASE_URL + 'videos/dm_vector.mp4', data.scene, false,
                                            false, VideoTexture.BILINEAR_SAMPLINGMODE, 
                                            {autoUpdateTexture: true, autoPlay: true, loop: true, muted: true});
+    
+    // Create ascii texture
+    data.textures.ascii = new Texture(BASE_URL + "images/pixel_ascii.png", data.scene, false, true, Texture.NEAREST_SAMPLINGMODE);
 
     data.materials.standard.setTexture('image', data.textures.video);
     data.materials.blackwhite.setTexture('image', data.textures.video);
@@ -157,6 +161,7 @@ onMounted(() => {
     data.materials.ripple.setTexture('image', data.textures.video);
     data.materials.toon.setTexture('image', data.textures.video);
     data.materials.custom.setTexture('image', data.textures.video);
+    data.materials.custom.setTexture('ascii', data.textures.ascii);
 
     // Create simple rectangle model
     let rect = new Mesh('rect', data.scene);
@@ -184,11 +189,15 @@ onMounted(() => {
 
     // Assign triangle a material
     rect.material = data.materials.standard;
-
+    let time = 0.0;
     // Animation function - called before each frame gets rendered
     data.scene.onBeforeRenderObservable.add(() => {
+        // Add time since last frame
+        time += data.scene.getEngine().getDeltaTime() / 1000;
+        rect.material.setFloat("time", time);
+
         if (data.filter !== rect.material.name) {
-            rect.material = data.materials[data.filter];
+           rect.material = data.materials[data.filter];
         }
 
         if (data.textures[data.selected_texture] !== null) {
